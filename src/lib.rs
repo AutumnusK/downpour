@@ -15,16 +15,31 @@
 
 pub mod cancel;
 pub mod config;
+pub mod downloader;
 pub mod error;
+pub mod policy;
+pub mod progress;
+pub mod retry;
+pub mod verify;
+
 mod fetch;
 mod file;
 mod http_meta;
 mod ip_policy;
 mod object;
 mod parse;
-pub mod policy;
-pub mod progress;
-pub mod retry;
 mod source;
 mod transport;
-pub mod verify;
+
+pub use bytes::Bytes;
+pub use cancel::ControlToken;
+pub use config::DownloadConfig;
+pub use downloader::Downloader;
+pub use error::{DownloadError, DownloadErrorKind};
+pub use file::{CommitPolicy, FileDownloadMode, FileDownloadReport, FileDownloadRequest};
+pub use object::{BatchReport, HttpObjectSpec, ObjectBatchOptions, ObjectConsumer};
+pub use policy::UrlPolicy;
+pub use progress::{DownloadProgress, ProgressStage, ProgressTracker};
+pub use reqwest::header::{HeaderMap, HeaderValue};
+pub use url::Url;
+pub use verify::Blake3Digest;

@@ -41,7 +41,7 @@ impl ObjectBatchOptions {
     /// Validates the configured concurrency limit.
     ///
     /// Returns a [`DownloadErrorKind::Validation`] error with a stable reason
-    /// code when the limit is zero or exceeds [`MAX_IN_FLIGHT`].
+    /// code when the limit is zero or exceeds the maximum accepted value (1024).
     pub fn validate(&self) -> Result<(), DownloadError> {
         if self.max_in_flight == 0 {
             return Err(DownloadError::new(

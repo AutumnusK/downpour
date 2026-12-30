@@ -42,7 +42,7 @@ fn directory_sync_failed_error() -> DownloadError {
     storage_error("directory_sync_failed")
 }
 
-/// Controls how [`PartFileSink::commit_with_policy`] handles an existing destination.
+/// Controls how publication handles an existing destination.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum CommitPolicy {
     /// Reject an existing destination with
