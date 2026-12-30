@@ -38,6 +38,7 @@ use crate::policy::{PolicyError, UrlPolicy};
 
 const IDENTITY_ENCODING: &str = "identity";
 const SMALL_BODY_PREALLOC_BYTES: u64 = 64 * 1024;
+const MAX_RESOLVED_ADDRESSES: usize = 64;
 
 /// Resolves host names once and returns only policy-approved socket addresses.
 #[derive(Clone, Copy, Debug)]
@@ -57,16 +58,15 @@ impl Resolve for PolicyDnsResolver {
         let policy = self.policy;
 
         Box::pin(async move {
-            let addresses = tokio::net::lookup_host((host.as_str(), 0))
+            let resolved = tokio::net::lookup_host((host.as_str(), 0))
                 .await
                 .map_err(|_| {
                     boxed_error(DownloadError::new(
                         DownloadErrorKind::Network,
                         "dns_lookup_failed",
                     ))
-                })?
-                .collect::<Vec<_>>();
-
+                })?;
+            let addresses = collect_resolved_addresses(resolved).map_err(boxed_error)?;
             let validated = validate_resolved_addresses(policy, addresses).map_err(boxed_error)?;
             let addrs: Addrs = Box::new(validated.into_iter());
             Ok(addrs)
@@ -78,22 +78,55 @@ fn boxed_error(error: DownloadError) -> Box<dyn StdError + Send + Sync> {
     Box::new(error)
 }
 
+fn collect_resolved_addresses<I>(addresses: I) -> Result<Vec<SocketAddr>, DownloadError>
+where
+    I: IntoIterator<Item = SocketAddr>,
+{
+    let mut collected = Vec::new();
+    collected.try_reserve(MAX_RESOLVED_ADDRESSES).map_err(|_| {
+        DownloadError::new(DownloadErrorKind::Internal, "dns_address_allocation_failed")
+    })?;
+
+    for address in addresses {
+        if collected.len() == MAX_RESOLVED_ADDRESSES {
+            return Err(DownloadError::new(
+                DownloadErrorKind::Network,
+                "dns_too_many_addresses",
+            ));
+        }
+        collected.push(address);
+    }
+
+    Ok(collected)
+}
+
 fn validate_resolved_addresses(
     policy: IpAddressPolicy,
-    addresses: Vec<SocketAddr>,
+    mut addresses: Vec<SocketAddr>,
 ) -> Result<Vec<SocketAddr>, DownloadError> {
-    let ips = addresses
-        .iter()
-        .map(SocketAddr::ip)
-        .collect::<Vec<IpAddr>>();
+    if addresses.len() > MAX_RESOLVED_ADDRESSES {
+        return Err(DownloadError::new(
+            DownloadErrorKind::Network,
+            "dns_too_many_addresses",
+        ));
+    }
+
+    let mut ips = Vec::new();
+    ips.try_reserve_exact(addresses.len()).map_err(|_| {
+        DownloadError::new(DownloadErrorKind::Internal, "dns_address_allocation_failed")
+    })?;
+    for address in &addresses {
+        ips.push(address.ip());
+    }
     policy
         .validate_resolved(&ips)
         .map_err(resolved_address_error)?;
 
-    Ok(addresses
-        .into_iter()
-        .map(|address| SocketAddr::new(address.ip(), 0))
-        .collect())
+    for address in &mut addresses {
+        address.set_port(0);
+    }
+
+    Ok(addresses)
 }
 
 fn validate_url_ip_literal(url: &Url, policy: IpAddressPolicy) -> Result<(), DownloadError> {
@@ -1055,6 +1088,29 @@ mod tests {
                 .is_err(),
             "transport attempted network I/O for a rejected URL"
         );
+    }
+
+    #[test]
+    fn dns_resolution_rejects_more_than_the_address_limit() {
+        let addresses = || {
+            (0..=MAX_RESOLVED_ADDRESSES)
+                .map(|index| SocketAddr::new("8.8.8.8".parse().unwrap(), index as u16))
+        };
+
+        let collected = expect_error(collect_resolved_addresses(addresses()));
+        assert_eq!(collected.kind(), DownloadErrorKind::Network);
+        assert_eq!(collected.reason_code(), "dns_too_many_addresses");
+
+        let bounded = collect_resolved_addresses(addresses().take(MAX_RESOLVED_ADDRESSES))
+            .expect("exactly the address limit must be accepted");
+        assert_eq!(bounded.len(), MAX_RESOLVED_ADDRESSES);
+
+        let validated = expect_error(validate_resolved_addresses(
+            IpAddressPolicy::production(),
+            addresses().collect(),
+        ));
+        assert_eq!(validated.kind(), DownloadErrorKind::Network);
+        assert_eq!(validated.reason_code(), "dns_too_many_addresses");
     }
 
     #[test]
