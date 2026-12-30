@@ -1,10 +1,20 @@
 //! Parsers for untrusted protocol values used by the download engine.
+//!
+//! The file-backed callers and optional fuzz adapters share these crate-private
+//! implementations. Parsing failures use stable classifications and never echo
+//! rejected input.
 
-// These internal parsers are wired into transport and resume code by later modules.
 #![allow(dead_code, unused_imports)]
+
+#[cfg(any(test, feature = "fuzzing"))]
+pub(crate) mod fuzz;
+#[cfg(test)]
+mod fuzz_tests;
 
 mod checksums_b3;
 mod content_range;
+pub(crate) mod journal;
+pub(crate) mod resume_record;
 mod retry_after;
 
 pub(crate) use checksums_b3::parse_checksums_b3;
