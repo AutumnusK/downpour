@@ -1,0 +1,12 @@
+[package]
+name = "downpour"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT"
+description = "A general-purpose concurrent download engine for Rust."
+repository = "https://github.com/AutumnusK/downpour"
+documentation = "https://docs.rs/downpour"
+readme = "README.md"
+keywords = ["download", "http", "async", "concurrent", "resume"]
+categories = ["asynchronous", "network-programming", "web-programming::http-client"]
