@@ -49,7 +49,6 @@ impl RetryAfter {
     }
 
     /// Converts the crate's parsed `Retry-After` representation into a public retry hint.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn from_parsed(parsed: ParsedRetryAfter) -> Self {
         match parsed {
             ParsedRetryAfter::Delay(delay) => Self::Delay(delay),

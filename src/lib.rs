@@ -16,12 +16,15 @@
 pub mod cancel;
 pub mod config;
 pub mod error;
+mod fetch;
 mod file;
+mod http_meta;
 mod ip_policy;
 mod object;
 mod parse;
 pub mod policy;
 pub mod progress;
 pub mod retry;
+mod source;
 mod transport;
 pub mod verify;

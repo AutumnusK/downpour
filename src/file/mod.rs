@@ -6,6 +6,7 @@
 mod journal;
 mod lock;
 mod plan;
+mod resume;
 mod sink;
 mod space;
 
