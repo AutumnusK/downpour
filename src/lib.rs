@@ -13,11 +13,13 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod cancel;
 pub mod config;
 pub mod error;
-
-mod parse;
-
 mod file;
-
+mod ip_policy;
+mod parse;
 pub mod policy;
+pub mod progress;
+pub mod retry;
+pub mod verify;
