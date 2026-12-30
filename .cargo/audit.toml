@@ -1,0 +1,12 @@
+# Run every cargo-audit warning kind as a gate. Advisory IDs are not ignored.
+[advisories]
+ignore = []
+
+[output]
+deny = ["warnings"]
+quiet = false
+show_tree = true
+
+[yanked]
+enabled = true
+update_index = true

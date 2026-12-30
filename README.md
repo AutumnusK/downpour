@@ -81,12 +81,29 @@ Run the local checks:
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all-features
-cargo doc --no-deps --all-features
+cargo check --all-targets --all-features --locked
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo test --all-features --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features --locked
+cargo deny check
+cargo audit
 ```
 
-Fuzzing targets will cover the journal, `Content-Range`, `Retry-After`, and checksum parsers.
+Formatting, Clippy, tests, and documentation run on Linux and Windows. Dependency policy, audit, and a 93% line-coverage floor with `cargo llvm-cov` run in dedicated Ubuntu jobs.
+
+The fuzz harnesses live under `fuzz/`. They cover `Content-Range`, `Retry-After`, `CHECKSUMS.b3`, journal frames, resume records, and HTTP metadata. Normal tests load the committed seeds under `testdata/fuzz_seeds/` and run truncation, mutation, and deterministic pseudo-random cases without requiring nightly or `cargo-fuzz`. To compile-check the fuzz crate or run longer libFuzzer sessions, see [`fuzz/README.md`](fuzz/README.md):
+
+```sh
+cargo check --manifest-path fuzz/Cargo.toml --all-targets --locked
+```
+
+Run the reduced loopback benchmark before a full measurement:
+
+```sh
+cargo run --release --example bench_loopback -- --smoke
+```
+
+The committed benchmark report is at [`benchmarks/loopback-report.md`](benchmarks/loopback-report.md). It records the host, commands, raw timings, and limitations for the current defaults.
 
 ## License
 

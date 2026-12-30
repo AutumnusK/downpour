@@ -1,0 +1,48 @@
+# Dependency policy for downpour. Keep allowlists narrow and document every
+# duplicate-version or advisory exception. NCSA is the LLVM libFuzzer license
+# used only by the fuzz crate dependency graph.
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = []
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+
+[licenses]
+confidence-threshold = 0.8
+# The root and fuzz dependency graphs are checked separately; NCSA appears only
+# in the fuzz graph, so an unused allowance in the root graph is expected.
+unused-allowed-license = "allow"
+allow = [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "NCSA",
+    "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+deny = [
+    { crate = "native-tls", reason = "TLS is provided by rustls; native-tls must not enter the graph" },
+    { crate = "openssl", reason = "TLS is provided by rustls; OpenSSL must not enter the graph" },
+    { crate = "openssl-sys", reason = "TLS is provided by rustls; OpenSSL must not enter the graph" },
+]
+skip = [
+    { crate = "syn@2.0.119", reason = "jni-sys-macros 0.4.1 still requires syn 2; the rest of the graph uses syn 3" },
+    { crate = "windows-link@0.100.0", reason = "jni 0.22.5 requires windows-link 0.100; newer windows-sys releases use 0.101" },
+    { crate = "windows-link@0.2.1", reason = "windows-sys 0.61.2 requires windows-link 0.2; fs4 and rustix use windows-sys 0.101" },
+    { crate = "windows-sys@0.61.2", reason = "tokio 1.55.1 and its platform stack use windows-sys 0.61; fs4 and rustix use windows-sys 0.101" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
