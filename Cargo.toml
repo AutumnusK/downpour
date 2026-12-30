@@ -10,3 +10,6 @@ documentation = "https://docs.rs/downpour"
 readme = "README.md"
 keywords = ["download", "http", "async", "concurrent", "resume"]
 categories = ["asynchronous", "network-programming", "web-programming::http-client"]
+
+[dependencies]
+url = "2.5"
