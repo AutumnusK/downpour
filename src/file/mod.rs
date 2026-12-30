@@ -1,10 +1,12 @@
 //! Byte-range planning and file primitives for single-resource downloads.
 
-// The planner and file helpers are wired into the range downloader in the next integration step.
+// The file helpers are wired into the range downloader in the next integration step.
 #![allow(dead_code, unused_imports)]
 
+mod journal;
 mod lock;
 mod plan;
+mod sink;
 mod space;
 
 pub use lock::{PartFileLock, lock_part_file};

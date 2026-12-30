@@ -13,10 +13,13 @@ categories = ["asynchronous", "network-programming", "web-programming::http-clie
 
 [dependencies]
 blake3 = "1.8.9"
+bytes = "1.12.2"
 fastrand = "2.5.0"
 fs4 = "1.1.1"
-tokio = { version = "1.55.1", features = ["rt", "sync", "time"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls"] }
+tokio = { version = "1.55.1", features = ["net", "rt", "sync", "time"] }
+tracing = "0.1.45"
 url = "2.5"
 
 [dev-dependencies]
-tokio = { version = "1.55.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.55.1", features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
