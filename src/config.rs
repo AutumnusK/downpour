@@ -292,13 +292,21 @@ pub enum DurabilityPolicy {
     #[default]
     Durable,
     /// Permit progress or completion to be reported before synchronized storage.
+    ///
+    /// This mode requires [`ResumeVerificationMode::Full`]. Combining it with
+    /// [`ResumeVerificationMode::Fast`] is rejected by configuration validation.
     Relaxed,
 }
 
 /// Controls how much completed data is rechecked when resuming.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ResumeVerificationMode {
-    /// Reuse verified ranges using journal data and file metadata when a whole-file verifier is configured.
+    /// Reuse completed ranges using journal data and the physical part-file
+    /// length when a whole-file verifier is configured.
+    ///
+    /// File modification times are not used as an integrity signal. This mode
+    /// is the default for [`DurabilityPolicy::Durable`] and is rejected with
+    /// [`DurabilityPolicy::Relaxed`].
     #[default]
     Fast,
     /// Rehash completed data before reusing it.
@@ -339,13 +347,28 @@ impl Default for DownloadConfig {
 }
 
 impl DownloadConfig {
-    /// Validates every configuration section.
+    /// Validates every configuration section and cross-field invariant.
+    ///
+    /// [`DurabilityPolicy::Relaxed`] requires
+    /// [`ResumeVerificationMode::Full`] because relaxed journal checkpoints
+    /// are not synchronized before they become reusable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DownloadErrorKind::Validation`] error with the first stable
+    /// configuration reason code encountered. A relaxed configuration using
+    /// fast resume returns `relaxed_durability_requires_full_resume`.
     pub fn validate(&self) -> Result<(), DownloadError> {
         self.connection_limits.validate()?;
         self.timeouts.validate()?;
         self.piece_size.validate()?;
         self.retry.validate()?;
         self.disk_reserve.validate()?;
+        if self.durability == DurabilityPolicy::Relaxed
+            && self.resume_verification == ResumeVerificationMode::Fast
+        {
+            return Err(validation_error("relaxed_durability_requires_full_resume"));
+        }
         Ok(())
     }
 }
@@ -601,6 +624,25 @@ mod tests {
             reserve_percent: MAX_DISK_RESERVE_PERCENT,
         };
         assert_eq!(reserve.validate(), Ok(()));
+    }
+
+    #[test]
+    fn relaxed_durability_requires_full_resume_verification() {
+        let invalid = DownloadConfig {
+            durability: DurabilityPolicy::Relaxed,
+            ..Default::default()
+        };
+        assert_invalid(
+            invalid.validate(),
+            "relaxed_durability_requires_full_resume",
+        );
+
+        let valid = DownloadConfig {
+            durability: DurabilityPolicy::Relaxed,
+            resume_verification: ResumeVerificationMode::Full,
+            ..Default::default()
+        };
+        assert_eq!(valid.validate(), Ok(()));
     }
 
     #[test]

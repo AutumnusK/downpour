@@ -1258,8 +1258,13 @@ async fn run_benchmarks(options: Options, runtime_workers: usize) -> BenchResult
             (DurabilityPolicy::Relaxed, "relaxed"),
         ] {
             for run in 1..=options.iterations {
+                let resume_verification = match policy {
+                    DurabilityPolicy::Durable => ResumeVerificationMode::Fast,
+                    DurabilityPolicy::Relaxed => ResumeVerificationMode::Full,
+                };
                 let config = DownloadConfig {
                     durability: policy,
+                    resume_verification,
                     ..config_for_concurrency(options.control_concurrency)
                 };
                 let config_label = format!(

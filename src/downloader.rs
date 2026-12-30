@@ -240,6 +240,27 @@ mod tests {
     }
 
     #[test]
+    fn downloader_rejects_relaxed_durability_with_fast_resume() {
+        let url_policy =
+            UrlPolicy::new([crate::policy::Origin::parse("https://example.com").expect("origin")])
+                .expect("policy");
+        let config = DownloadConfig {
+            durability: crate::config::DurabilityPolicy::Relaxed,
+            ..Default::default()
+        };
+
+        let error = match Downloader::new(url_policy, config) {
+            Ok(_) => panic!("relaxed durability with fast resume must fail"),
+            Err(error) => error,
+        };
+        assert_eq!(error.kind(), crate::error::DownloadErrorKind::Validation);
+        assert_eq!(
+            error.reason_code(),
+            "relaxed_durability_requires_full_resume"
+        );
+    }
+
+    #[test]
     fn downloader_rejects_invalid_configuration() {
         let url_policy =
             UrlPolicy::new([crate::policy::Origin::parse("https://example.com").expect("origin")])

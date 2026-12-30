@@ -22,7 +22,7 @@ The library is built around two APIs that share the same transport, retry, concu
 - Multiple sources with failover and per-source cooldowns
 - Retry policies with exponential backoff and `Retry-After`
 - Resumable downloads backed by an append-only journal
-- Fast and full resume modes
+- Fast and full resume modes; relaxed durability requires full resume verification
 - Durable commit ordering: write, sync, rename, then persist the parent directory
 - Process-level lock on partial files
 - Disk-space preflight and clean ENOSPC handling
@@ -64,7 +64,9 @@ The example compiles with `cargo check --example download_file`. The crate is no
 
 The download core uses Tokio for asynchronous networking and a bounded blocking I/O worker pool for file writes. Network tasks do not own unbounded memory or spawn unbounded tasks.
 
-Partial downloads are written to a `.part` file through positioned writes. A partial file is protected by an OS-level exclusive lock so two processes cannot modify it at once. When resumable mode is enabled, progress is stored in an append-only journal. Recovery checks the journal, the partial file, and the source validator before continuing.
+Partial downloads are written to a `.part` file through positioned writes. A partial file is protected by an OS-level exclusive lock so two processes cannot modify it at once. When resumable mode is enabled, progress is stored in an append-only journal. Recovery checks the journal, the physical partial-file length, and the source validator before continuing.
+
+Fast resume does not treat file modification times as an integrity signal. It skips per-segment rehashing only when the caller supplies an expected whole-file BLAKE3 digest, which is still verified before commit. Without that digest, recovery performs full segment verification. Relaxed durability requires full resume verification and is rejected when combined with fast resume.
 
 Every response is treated as untrusted input. Range responses must include a valid `Content-Range`, a matching length, an unchanged validator, and no non-identity content encoding. Limits on response size, timeouts, retries, and concurrency apply by default.
 
