@@ -133,7 +133,7 @@ TLS support uses rustls. The crate does not use `unsafe` code.
 
 Pushing a version tag publishes the crate. The tag must be `v` plus the exact package version in `Cargo.toml`, for example `v0.2.0`. The workflow runs formatting, Clippy, tests, rustdoc, and `cargo package` before `cargo publish --locked`.
 
-Configure `CARGO_REGISTRY_TOKEN` as a repository secret for the automated release.
+The workflow uses crates.io Trusted Publishing through GitHub OIDC. Configure this repository and `.github/workflows/publish.yml` as a trusted publisher in crates.io; no long-lived crates.io token is stored in GitHub.
 
 ## Development
 
