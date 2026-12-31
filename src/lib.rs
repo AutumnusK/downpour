@@ -1,12 +1,17 @@
 //! A general-purpose concurrent download engine for Rust.
 //!
-//! `downpour` is under active development. The public API is not stable yet,
-//! and no crates.io release is available.
+//! `downpour` is under active development. The public API is not stable yet.
 //!
 //! The crate provides two download models over one shared core:
 //!
 //! - parallel byte-range downloads for a single large resource;
-//! - bounded concurrent downloads for many independent objects.
+//! - bounded concurrent object batches for many independent objects.
+//!
+//! Object batches have two layers. [`run_object_batch`] is the
+//! transport-independent scheduler: callers implement [`ObjectFetcher`] to
+//! supply indexed objects and [`ObjectConsumer`] to accept them. The HTTP layer
+//! adds validated requests through [`HttpObjectSpec`] and exposes batches
+//! through [`Downloader::download_objects`] on the same scheduler.
 //!
 //! All remote input is treated as untrusted. The library does not install or
 //! execute downloaded content.
@@ -37,7 +42,10 @@ pub use config::DownloadConfig;
 pub use downloader::Downloader;
 pub use error::{DownloadError, DownloadErrorKind};
 pub use file::{CommitPolicy, FileDownloadMode, FileDownloadReport, FileDownloadRequest};
-pub use object::{BatchReport, HttpObjectSpec, ObjectBatchOptions, ObjectConsumer};
+pub use object::{
+    BatchReport, HttpObjectSpec, ObjectBatchOptions, ObjectConsumer, ObjectFetcher,
+    run_object_batch,
+};
 pub use policy::UrlPolicy;
 pub use progress::{DownloadProgress, ProgressStage, ProgressTracker};
 pub use reqwest::header::{HeaderMap, HeaderValue};

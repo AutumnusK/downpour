@@ -1,17 +1,17 @@
-//! Bounded scheduling for independent object downloads.
+//! Object scheduling and HTTP object batch adapters.
 //!
-//! This module fetches indexed, independent objects through a
-//! transport-independent interface. At most a configured number of objects
-//! are in flight at once, and every spawned task is joined before the batch
-//! returns. Progress updates and cooperative cancellation use the crate's
-//! shared [`ProgressTracker`](crate::progress::ProgressTracker) and
-//! [`ControlToken`](crate::cancel::ControlToken) types.
+//! [`run_object_batch`] is the transport-independent scheduler. It fetches
+//! indexed objects through [`ObjectFetcher`], passes successful bytes to an
+//! [`ObjectConsumer`], and enforces bounded concurrency, fail-fast handling,
+//! cooperative pause/cancellation, and progress reporting.
 //!
-//! [`HttpObjectFetcher`] adapts a retrying HTTP client to the scheduler without
-//! duplicating its policy or retry logic.
+//! [`HttpObjectSpec`] adds validated HTTP request metadata, and
+//! [`run_http_object_batch`] runs an HTTP object batch on the same scheduler.
 
 mod http;
 mod scheduler;
 
 pub use http::{HttpObjectSpec, run_http_object_batch};
-pub use scheduler::{BatchReport, ObjectBatchOptions, ObjectConsumer};
+pub use scheduler::{
+    BatchReport, ObjectBatchOptions, ObjectConsumer, ObjectFetcher, run_object_batch,
+};

@@ -1,4 +1,9 @@
-//! Bounded, transport-independent object-batch scheduler.
+//! Bounded, transport-independent object-batch scheduling.
+//!
+//! [`ObjectFetcher`] supplies indexed objects, [`ObjectConsumer`] accepts their
+//! bytes, and [`run_object_batch`] coordinates concurrency, fail-fast
+//! cancellation, pause/resume, and progress updates. HTTP support builds on
+//! this module but is not required to use it.
 
 use std::future::Future;
 use std::pin::{Pin, pin};
@@ -73,6 +78,10 @@ pub struct BatchReport {
 
 /// Fetches one indexed object from a caller-provided transport.
 ///
+/// This trait is the extension point for [`run_object_batch`]. An
+/// implementation may obtain bytes from any source; the scheduler only sees
+/// indexed futures and does not assume HTTP.
+///
 /// The returned future is owned by the scheduler and is cancelled by dropping
 /// it when another object fails or the batch is cancelled. Implementations
 /// must therefore treat their future as cancellation-safe and must return
@@ -127,6 +136,13 @@ enum SchedulerEvent {
 /// On success, every index is fetched and consumed exactly once, all tasks are
 /// joined, the progress stage becomes [`ProgressStage::Completed`], and the
 /// returned [`BatchReport`] contains the accepted object count and bytes.
+///
+/// # Errors
+///
+/// Returns a validation error when `options` is invalid, the first fetch or
+/// consumer error, a sanitized internal error if a spawned task cannot be
+/// joined, or a cancellation error after the token is cancelled. Cancellation
+/// uses [`DownloadErrorKind::Cancelled`] and [`OPERATION_CANCELLED`].
 ///
 /// # Pause and cancellation
 ///
