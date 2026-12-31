@@ -76,6 +76,12 @@ pub struct FileDownloadRequest {
     pub expected_digest: Option<Blake3Digest>,
     /// Policy used when publishing the verified partial file.
     pub commit_policy: CommitPolicy,
+    /// Optional hard limit on the complete resource length.
+    ///
+    /// When set, a probed resource whose total length exceeds this value is
+    /// rejected before a partial file is created or body bytes are written.
+    /// A limit of zero permits only zero-length resources.
+    pub max_total_bytes: Option<u64>,
 }
 
 impl FileDownloadRequest {
@@ -91,6 +97,7 @@ impl FileDownloadRequest {
             destination_path: destination_path.into(),
             expected_digest: None,
             commit_policy: CommitPolicy::RefuseOverwrite,
+            max_total_bytes: None,
         }
     }
 
@@ -105,6 +112,18 @@ impl FileDownloadRequest {
     #[must_use]
     pub const fn with_commit_policy(mut self, policy: CommitPolicy) -> Self {
         self.commit_policy = policy;
+        self
+    }
+
+    /// Sets the hard upper bound on the complete resource length in bytes.
+    ///
+    /// The bound is checked after metadata probing and before opening the
+    /// partial file. A value of zero permits only a zero-length resource.
+    /// An oversized resource fails with [`DownloadErrorKind::Validation`] and
+    /// reason code `total_length_limit_exceeded`.
+    #[must_use]
+    pub const fn with_max_total_bytes(mut self, max_total_bytes: u64) -> Self {
+        self.max_total_bytes = Some(max_total_bytes);
         self
     }
 
@@ -141,6 +160,7 @@ impl fmt::Debug for FileDownloadRequest {
             .field("source_count", &self.sources.len())
             .field("has_expected_digest", &self.expected_digest.is_some())
             .field("commit_policy", &self.commit_policy)
+            .field("max_total_bytes", &self.max_total_bytes)
             .finish_non_exhaustive()
     }
 }
@@ -172,6 +192,8 @@ pub struct FileDownloadReport {
 /// A single-stream response with no known `Content-Length` is rejected with
 /// [`DownloadErrorKind::Unsupported`] and reason code
 /// `unknown_total_single_stream`; the engine never buffers an unbounded body.
+/// When [`FileDownloadRequest::max_total_bytes`] is set, a probed resource above
+/// that length is rejected before the partial file is opened or body bytes move.
 #[derive(Clone)]
 pub struct FileDownloadEngine {
     client: RetryingHttpClient,
@@ -282,6 +304,7 @@ impl FileDownloadEngine {
                 total_len,
                 validator,
             } => {
+                enforce_max_total_bytes(request, total_len)?;
                 progress.set_total_bytes(total_len);
                 self.download_range(request, total_len, validator, sources, control, progress)
                     .await
@@ -289,6 +312,7 @@ impl FileDownloadEngine {
             ProbeMode::SingleStream {
                 total_len: Some(total_len),
             } => {
+                enforce_max_total_bytes(request, total_len)?;
                 progress.set_total_bytes(total_len);
                 self.download_single_stream(
                     request, total_len, validators, sources, control, progress,
@@ -299,7 +323,10 @@ impl FileDownloadEngine {
                 DownloadErrorKind::Unsupported,
                 "unknown_total_single_stream",
             )),
-            ProbeMode::Empty => self.download_empty(request, control, progress).await,
+            ProbeMode::Empty => {
+                enforce_max_total_bytes(request, 0)?;
+                self.download_empty(request, control, progress).await
+            }
         }
     }
 
@@ -1099,6 +1126,18 @@ impl Drop for ActiveConnectionGuard {
     }
 }
 
+fn enforce_max_total_bytes(
+    request: &FileDownloadRequest,
+    total_len: u64,
+) -> Result<(), DownloadError> {
+    if request
+        .max_total_bytes
+        .is_some_and(|max_total_bytes| total_len > max_total_bytes)
+    {
+        return Err(validation_error("total_length_limit_exceeded"));
+    }
+    Ok(())
+}
 fn build_plan(total_len: u64, piece: &PieceSizePolicy) -> Result<SegmentPlan, DownloadError> {
     let config = SegmentPlanConfig {
         target_segment_size: piece.initial_bytes,
@@ -2158,7 +2197,8 @@ mod tests {
             TestServer::spawn(move |request| range_reply(&request, &payload, "\"empty-v1\"")).await;
         let engine = engine_for(&[&server], &fast_config());
         let empty_digest = crate::verify::hash_bytes(&[]);
-        let request = request_for(&[&server], "/empty", &dir, Some(empty_digest));
+        let request =
+            request_for(&[&server], "/empty", &dir, Some(empty_digest)).with_max_total_bytes(0);
         let control = ControlToken::new();
         let progress = ProgressTracker::new();
 
@@ -2174,6 +2214,94 @@ mod tests {
         assert_eq!(server.requests().len(), 1);
     }
 
+    #[tokio::test]
+    async fn max_total_bytes_rejects_range_resource_before_part_creation() {
+        let dir = TestDir::new();
+        let payload = vec![7_u8; 1024];
+        let handler_payload = payload.clone();
+        let server =
+            TestServer::spawn(move |request| range_reply(&request, &handler_payload, "\"v1\""))
+                .await;
+        let engine = engine_for(&[&server], &fast_config());
+        let request = request_for(&[&server], "/large-range", &dir, None).with_max_total_bytes(512);
+
+        let error = run_download(
+            &engine,
+            &request,
+            &ControlToken::new(),
+            &ProgressTracker::new(),
+        )
+        .await
+        .expect_err("resource above max_total_bytes must be rejected");
+
+        assert_eq!(error.kind(), DownloadErrorKind::Validation);
+        assert_eq!(error.reason_code(), "total_length_limit_exceeded");
+        assert!(!request.part_path.exists());
+        assert!(!request.journal_path().exists());
+        assert!(!request.destination_path.exists());
+        let requests = server.requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].range.as_deref(), Some("bytes=0-0"));
+    }
+
+    #[tokio::test]
+    async fn max_total_bytes_rejects_known_length_single_stream_before_part_creation() {
+        let dir = TestDir::new();
+        let payload = vec![11_u8; 1024];
+        let handler_payload = payload.clone();
+        let server = TestServer::spawn(move |_| {
+            TestReply::full(
+                "200 OK",
+                vec![header("ETag", "\"v1\"")],
+                handler_payload.clone(),
+            )
+        })
+        .await;
+        let engine = engine_for(&[&server], &fast_config());
+        let request =
+            request_for(&[&server], "/large-stream", &dir, None).with_max_total_bytes(512);
+
+        let error = run_download(
+            &engine,
+            &request,
+            &ControlToken::new(),
+            &ProgressTracker::new(),
+        )
+        .await
+        .expect_err("known single-stream length above max_total_bytes must be rejected");
+
+        assert_eq!(error.kind(), DownloadErrorKind::Validation);
+        assert_eq!(error.reason_code(), "total_length_limit_exceeded");
+        assert!(!request.part_path.exists());
+        assert!(!request.journal_path().exists());
+        assert!(!request.destination_path.exists());
+        assert_eq!(server.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn max_total_bytes_accepts_the_exact_boundary() {
+        let dir = TestDir::new();
+        let payload = vec![5_u8; 512];
+        let handler_payload = payload.clone();
+        let server =
+            TestServer::spawn(move |request| range_reply(&request, &handler_payload, "\"v1\""))
+                .await;
+        let engine = engine_for(&[&server], &fast_config());
+        let request = request_for(&[&server], "/exact-limit", &dir, None)
+            .with_max_total_bytes(payload.len() as u64);
+
+        let report = run_download(
+            &engine,
+            &request,
+            &ControlToken::new(),
+            &ProgressTracker::new(),
+        )
+        .await
+        .expect("a resource equal to max_total_bytes must be accepted");
+
+        assert_eq!(report.total_bytes, payload.len() as u64);
+        assert_eq!(fs::read(&request.destination_path).unwrap(), payload);
+    }
     #[tokio::test]
     async fn body_read_interruption_is_retried_and_succeeds() {
         let dir = TestDir::new();

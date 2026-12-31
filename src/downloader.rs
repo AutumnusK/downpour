@@ -69,8 +69,10 @@ impl Downloader {
     ///
     /// The operation uses the engine's range/resume pipeline, bounded
     /// concurrency, disk-space preflight, journal checkpoints, and durable
-    /// commit. Cancellation and transfer failures preserve valid partial state
-    /// for a later attempt.
+    /// commit. If [`FileDownloadRequest::max_total_bytes`] is set, an oversized
+    /// resource is rejected after probing and before a partial file is opened.
+    /// Cancellation and transfer failures preserve valid partial state for a
+    /// later attempt.
     ///
     /// # Errors
     ///
