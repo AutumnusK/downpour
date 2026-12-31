@@ -137,6 +137,9 @@ enum SchedulerEvent {
 /// joined, the progress stage becomes [`ProgressStage::Completed`], and the
 /// returned [`BatchReport`] contains the accepted object count and bytes.
 ///
+/// The repository includes a complete
+/// [custom object batch example](https://github.com/AutumnusK/downpour/blob/main/examples/generic_object_batch.rs).
+///
 /// # Errors
 ///
 /// Returns a validation error when `options` is invalid, the first fetch or

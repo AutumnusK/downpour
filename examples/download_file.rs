@@ -10,13 +10,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
     let downloader = Downloader::new(policy, DownloadConfig::default())?;
 
-    let request = FileDownloadRequest::new([url], "archive.bin.part", "archive.bin");
+    let request = FileDownloadRequest::new([url], "archive.bin.part", "archive.bin")
+        .with_max_total_bytes(512 * 1024 * 1024);
     let control = ControlToken::new();
     let progress = ProgressTracker::new();
+    let mut updates = progress.subscribe();
+    let download = downloader.download_file(&request, &control, &progress);
+    tokio::pin!(download);
 
-    let report = downloader
-        .download_file(&request, &control, &progress)
-        .await?;
+    let report = loop {
+        tokio::select! {
+            result = &mut download => break result?,
+            changed = updates.changed() => {
+                if changed.is_ok() {
+                    let snapshot = *updates.borrow_and_update();
+                    println!(
+                        "{:?}: {} / {} bytes",
+                        snapshot.stage, snapshot.completed_bytes, snapshot.total_bytes
+                    );
+                }
+            }
+        }
+    };
+
     println!("{} bytes, digest {}", report.total_bytes, report.digest);
     Ok(())
 }

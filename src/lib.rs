@@ -13,6 +13,39 @@
 //! adds validated requests through [`HttpObjectSpec`] and exposes batches
 //! through [`Downloader::download_objects`] on the same scheduler.
 //!
+//! # Quick start
+//!
+//! ```no_run
+//! use downpour::{
+//!     ControlToken, DownloadConfig, Downloader, FileDownloadRequest, ProgressTracker, Url,
+//!     UrlPolicy,
+//! };
+//!
+//! # #[tokio::main]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let url = Url::parse("https://example.com/archive.bin")?;
+//! let policy = UrlPolicy::builder()
+//!     .allow_origin_str("https://example.com")?
+//!     .build()?;
+//! let downloader = Downloader::new(policy, DownloadConfig::default())?;
+//! let request = FileDownloadRequest::new([url], "archive.bin.part", "archive.bin")
+//!     .with_max_total_bytes(512 * 1024 * 1024);
+//! let control = ControlToken::new();
+//! let progress = ProgressTracker::new();
+//!
+//! let report = downloader
+//!     .download_file(&request, &control, &progress)
+//!     .await?;
+//! println!("{} bytes, digest {}", report.total_bytes, report.digest);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! The repository examples cover
+//! [single-file downloads](https://github.com/AutumnusK/downpour/blob/main/examples/download_file.rs),
+//! [HTTP object batches](https://github.com/AutumnusK/downpour/blob/main/examples/http_object_batch.rs),
+//! and [custom object fetchers](https://github.com/AutumnusK/downpour/blob/main/examples/generic_object_batch.rs).
+//!
 //! All remote input is treated as untrusted. The library does not install or
 //! execute downloaded content.
 #![forbid(unsafe_code)]

@@ -94,6 +94,9 @@ impl Downloader {
     /// consumer receives accepted response bytes. See [`HttpObjectSpec`] for
     /// per-object body limits and [`ObjectConsumer`] for consumer semantics.
     ///
+    /// The repository includes a complete
+    /// [HTTP object batch example](https://github.com/AutumnusK/downpour/blob/main/examples/http_object_batch.rs).
+    ///
     /// # Errors
     ///
     /// Returns sanitized request, HTTP, limit, consumer, or cancellation

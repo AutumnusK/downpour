@@ -63,7 +63,59 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The example compiles with `cargo check --example download_file`. Install the published crate with `cargo add downpour`; API documentation is on <https://docs.rs/downpour>.
+The example compiles with `cargo check --example download_file`. The crate is available with `cargo add downpour`; API documentation is on <https://docs.rs/downpour>.
+
+## File downloads
+
+`FileDownloadRequest::new` takes one or more source URLs and the partial and destination paths. Builder methods configure verification and publication:
+
+```rust
+let request = FileDownloadRequest::new([primary, fallback], "archive.bin.part", "archive.bin")
+    .with_expected_digest(expected_digest)
+    .with_max_total_bytes(512 * 1024 * 1024)
+    .with_commit_policy(CommitPolicy::ReplaceExisting);
+```
+
+- Without an expected digest, recovery verifies completed ranges from the partial file and journal. With a digest, fast resume can trust validated checkpoints and still verifies the complete file before commit.
+- `max_total_bytes` is checked after metadata probing and before a `.part` file is opened.
+- `CommitPolicy::RefuseOverwrite` is the default. Use `ReplaceExisting` only when replacing the destination is intended.
+- Clones of `ControlToken` share pause, resume, and terminal cancel state. `ProgressTracker::subscribe` returns a `watch` receiver for UI or logging updates.
+
+[`examples/download_file.rs`](examples/download_file.rs) shows the request, progress subscription, and `max_total_bytes` flow. Call `pause`, `resume`, or `cancel` on `ControlToken` from another task when the user asks to control the transfer.
+
+## Object batches
+
+Use `Downloader::download_objects` for independent HTTP objects. Each `HttpObjectSpec` supplies its URL, headers, and explicit `max_body_bytes`; `ObjectConsumer` receives successful responses with their original indices. The batch is fail-fast and keeps at most `ObjectBatchOptions::max_in_flight` tasks active.
+
+[`examples/http_object_batch.rs`](examples/http_object_batch.rs) shows the complete HTTP setup. For a custom transport, implement `ObjectFetcher` and `ObjectConsumer` and call `run_object_batch` directly:
+
+```rust
+let report = run_object_batch(
+    fetcher,
+    consumer,
+    object_count,
+    ObjectBatchOptions { max_in_flight: 16 },
+    control,
+    progress,
+)
+.await?;
+```
+
+[`examples/generic_object_batch.rs`](examples/generic_object_batch.rs) is a complete in-memory implementation. The scheduler owns concurrency, fail-fast cancellation, and progress updates; the fetcher can use any source.
+
+## Errors and URL policy
+
+Every operation returns `Result<_, DownloadError>`. The error exposes `kind()` and a stable `reason_code()`; it does not retain URLs, local paths, headers, tokens, or upstream error text.
+
+```rust
+match downloader.download_file(&request, &control, &progress).await {
+    Ok(report) => println!("{} bytes, digest {}", report.total_bytes, report.digest),
+    Err(error) if error.kind() == DownloadErrorKind::Cancelled => {}
+    Err(error) => eprintln!("download failed: {error}"),
+}
+```
+
+`UrlPolicy` requires an explicit origin allowlist and rejects query strings unless `allow_query(true)` is enabled. Redirects and non-identity response encodings are rejected, and the transport does not use system proxies.
 
 ## Design notes
 
