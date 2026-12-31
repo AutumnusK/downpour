@@ -3,16 +3,16 @@
 //! The wire format and strict validation live in the crate-private parser
 //! layer so the file engine and fuzzing adapters use the same implementation.
 
-pub(crate) use crate::parse::resume_record::{
-    RESUME_FORMAT_VERSION, RESUME_KIND_HEADER, RESUME_KIND_SEGMENT, RESUME_MAX_ENCODED_BYTES,
-    ResumeHeader, ResumeRecord, SegmentCheckpoint,
-};
+pub(crate) use crate::parse::resume_record::{ResumeHeader, ResumeRecord, SegmentCheckpoint};
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::error::{DownloadError, DownloadErrorKind};
     use crate::parse::resume_record::{HEADER_MIN_LEN, SEGMENT_LEN};
+    use crate::parse::resume_record::{
+        RESUME_FORMAT_VERSION, RESUME_KIND_HEADER, RESUME_KIND_SEGMENT, RESUME_MAX_ENCODED_BYTES,
+    };
     use crate::verify::Blake3Digest;
 
     const ZERO_DIGEST: Blake3Digest = Blake3Digest::from_bytes([0_u8; 32]);

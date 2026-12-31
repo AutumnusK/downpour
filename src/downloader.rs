@@ -1,4 +1,4 @@
-//! High-level downloader facade and public API integration.
+//! High-level downloader facade.
 
 use crate::cancel::ControlToken;
 use crate::config::DownloadConfig;

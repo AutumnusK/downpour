@@ -33,8 +33,6 @@
 //! test-only mode permits them in addition to globally routable addresses, but
 //! never permits any other non-global address or an embedded loopback form.
 
-#![allow(dead_code)]
-
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -76,6 +74,7 @@ pub(crate) fn classify_ip_address(address: IpAddr) -> IpAddressClass {
 
 /// Returns `true` only for globally routable unicast addresses.
 #[must_use]
+#[cfg(test)]
 pub(crate) fn is_globally_routable_unicast(address: IpAddr) -> bool {
     classify_ip_address(address) == IpAddressClass::GlobalUnicast
 }

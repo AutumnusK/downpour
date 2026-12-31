@@ -219,12 +219,6 @@ impl FileDownloadEngine {
         })
     }
 
-    /// Returns the validated immutable configuration.
-    #[must_use]
-    pub const fn config(&self) -> &DownloadConfig {
-        &self.config
-    }
-
     /// Downloads, verifies, and publishes one file.
     ///
     /// The engine probes every supplied source, rejects conflicting mirror
@@ -1449,8 +1443,6 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-    use reqwest::StatusCode;
-    use reqwest::header::{CONTENT_RANGE, ETAG, HeaderMap, HeaderValue};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{Notify, watch};
@@ -2802,7 +2794,8 @@ mod tests {
         assert_eq!(error.reason_code(), "digest_mismatch");
         assert!(!request.destination_path.exists());
         assert!(request.part_path.exists());
-        let read = JournalReader::with_default_limits()
+        let read = JournalReader::new(JournalLimits::default())
+            .expect("default reader")
             .read_path(request.journal_path())
             .expect("invalidated journal must remain readable");
         assert_eq!(read.len(), 1, "only the header may remain after mismatch");

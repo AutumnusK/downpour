@@ -10,14 +10,8 @@
 //! [`HttpObjectFetcher`] adapts a retrying HTTP client to the scheduler without
 //! duplicating its policy or retry logic.
 
-// The object scheduler is wired into the crate root during integration.
-#![allow(dead_code, unused_imports)]
-
 mod http;
 mod scheduler;
 
-pub use http::{HttpObjectFetcher, HttpObjectSpec, run_http_object_batch};
-pub use scheduler::{
-    BatchReport, DEFAULT_MAX_IN_FLIGHT, MAX_IN_FLIGHT, ObjectBatchOptions, ObjectConsumer,
-    ObjectFetcher, run_object_batch,
-};
+pub use http::{HttpObjectSpec, run_http_object_batch};
+pub use scheduler::{BatchReport, ObjectBatchOptions, ObjectConsumer};

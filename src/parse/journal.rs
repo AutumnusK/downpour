@@ -15,8 +15,6 @@ pub const JOURNAL_MAGIC: [u8; 8] = *b"DPJRNL\0\0";
 pub const JOURNAL_FORMAT_VERSION: u16 = 1;
 /// Length in bytes of every journal frame header.
 pub const JOURNAL_HEADER_LEN: usize = 54;
-/// Length in bytes of the BLAKE3-256 checksum stored in every frame header.
-pub const JOURNAL_CHECKSUM_LEN: usize = 32;
 
 /// Default maximum payload size, in bytes, accepted by a journal.
 pub const DEFAULT_MAX_PAYLOAD_BYTES: usize = 1024 * 1024;
@@ -276,6 +274,7 @@ pub(crate) fn scan_journal_reader<R: Read>(
 }
 
 /// Scans an in-memory journal without touching the file system.
+#[cfg(any(test, feature = "fuzzing"))]
 pub(crate) fn scan_journal_bytes(
     input: &[u8],
     limits: JournalLimits,

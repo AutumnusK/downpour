@@ -3,8 +3,6 @@
 //! [`RetryingHttpClient`] wraps [`HttpTransport`] with attempt scheduling and
 //! cooperative cancellation. The transport remains responsible for URL, DNS,
 //! timeout, redirect, content-encoding, and body-limit policies.
-#![allow(dead_code)]
-
 use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::task::Poll;
@@ -49,18 +47,6 @@ impl RetryingHttpClient {
             transport,
             retry_policy,
         })
-    }
-
-    /// Returns the wrapped HTTP transport.
-    #[must_use]
-    pub fn transport(&self) -> &HttpTransport {
-        &self.transport
-    }
-
-    /// Returns the validated retry policy used for each request.
-    #[must_use]
-    pub const fn retry_policy(&self) -> &RetryPolicy {
-        &self.retry_policy
     }
 
     /// Sends a bounded GET request with cooperative retries.

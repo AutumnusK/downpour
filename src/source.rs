@@ -1,8 +1,5 @@
 //! Per-source health tracking and deterministic mirror selection.
 
-// The module is private until the range downloader consumes it.
-#![allow(dead_code)]
-
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -122,13 +119,8 @@ impl SourcePool {
         })
     }
 
-    /// Returns the validated policy used by this pool.
-    #[must_use]
-    pub fn policy(&self) -> &SourceHealthPolicy {
-        &self.policy
-    }
-
     /// Returns the number of sources in the pool.
+    #[cfg(test)]
     #[must_use]
     pub const fn source_count(&self) -> usize {
         self.source_count
@@ -190,6 +182,7 @@ impl SourcePool {
     /// An out-of-range index returns [`DownloadErrorKind::Input`] with reason code
     /// `source_index_out_of_range`. A poisoned mutex returns [`DownloadErrorKind::Internal`] with
     /// reason code `source_pool_poisoned`.
+    #[cfg(test)]
     pub fn is_available(&self, index: usize, now: Instant) -> Result<bool, DownloadError> {
         let index = self.validate_index(index)?;
         let state = self.lock_state()?;
@@ -200,6 +193,7 @@ impl SourcePool {
     ///
     /// A poisoned mutex returns [`DownloadErrorKind::Internal`] with reason code
     /// `source_pool_poisoned`.
+    #[cfg(test)]
     pub fn available_count(&self, now: Instant) -> Result<usize, DownloadError> {
         let state = self.lock_state()?;
         Ok(state
@@ -245,6 +239,7 @@ impl SourcePool {
     /// A poisoned mutex returns [`DownloadErrorKind::Internal`] with reason code
     /// `source_pool_poisoned`. Allocation failure returns [`DownloadErrorKind::Internal`] with
     /// reason code `source_pool_allocation_failed`.
+    #[cfg(test)]
     pub fn available_sources(&self, now: Instant) -> Result<Vec<usize>, DownloadError> {
         let state = self.lock_state()?;
         let count = state.sources.len();

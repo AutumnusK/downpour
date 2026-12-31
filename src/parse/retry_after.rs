@@ -18,6 +18,7 @@ impl RetryAfter {
     ///
     /// Relative delays are returned unchanged. Dates at or before `now` yield
     /// a zero duration. The parser never reads the system clock.
+    #[cfg(test)]
     pub(crate) fn remaining_delay(self, now: SystemTime) -> Duration {
         match self {
             Self::Delay(delay) => delay,

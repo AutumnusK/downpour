@@ -49,6 +49,7 @@ impl ByteSegment {
     }
 
     /// Returns `true` when the segment contains no bytes.
+    #[cfg(test)]
     pub const fn is_empty(&self) -> bool {
         self.length == 0
     }
@@ -190,6 +191,7 @@ impl SegmentPlan {
     }
 
     /// Returns `true` when the plan contains no segments.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }

@@ -14,8 +14,6 @@
 //! host names, addresses, headers, credentials, upstream messages, and tokens
 //! are never included in errors or tracing fields. The transport does not
 //! install a tracing subscriber.
-#![allow(dead_code)]
-
 use std::error::Error as StdError;
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
@@ -353,12 +351,14 @@ impl TransportResponse {
     }
 
     /// Returns the maximum body size accepted for this response.
+    #[cfg(test)]
     #[must_use]
     pub const fn max_body_bytes(&self) -> u64 {
         self.max_body_bytes
     }
 
     /// Returns the number of body bytes already yielded to the caller.
+    #[cfg(test)]
     #[must_use]
     pub const fn bytes_read(&self) -> u64 {
         self.bytes_read

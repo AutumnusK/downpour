@@ -34,6 +34,7 @@ fn sidecar_lock_path(part_path: &Path) -> PathBuf {
 /// across different filesystem objects.
 pub struct PartFileLock {
     part_path: PathBuf,
+    #[cfg(test)]
     lock_path: PathBuf,
     _lock_file: File,
 }
@@ -55,6 +56,7 @@ impl PartFileLock {
     }
 
     /// Returns the sibling sidecar path holding the OS-level lock.
+    #[cfg(test)]
     #[must_use]
     pub fn lock_path(&self) -> &Path {
         &self.lock_path
@@ -120,6 +122,7 @@ pub fn lock_part_file(part_path: &Path) -> Result<PartFileLock, DownloadError> {
 
     Ok(PartFileLock {
         part_path: part_path.to_path_buf(),
+        #[cfg(test)]
         lock_path,
         _lock_file: lock_file,
     })

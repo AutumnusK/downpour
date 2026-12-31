@@ -66,16 +66,17 @@ use std::fs::{File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
-use crate::error::{DownloadError, DownloadErrorKind};
+use crate::error::DownloadError;
+#[cfg(test)]
+use crate::error::DownloadErrorKind;
+#[cfg(test)]
+use crate::parse::journal::HARD_MAX_PAYLOAD_BYTES;
+pub use crate::parse::journal::JournalLimits;
 use crate::parse::journal::{
-    CHECKSUM_INPUT_LEN, CHECKSUM_OFFSET, JournalScan, PAYLOAD_LEN_OFFSET, SEQUENCE_OFFSET,
-    VERSION_OFFSET, file_too_large_error, frame_checksum, header_len_u64, payload_too_large_error,
-    record_limit_error, scan_journal_reader, sequence_exhausted_error, storage_poisoned_error,
-};
-pub use crate::parse::journal::{
-    DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PAYLOAD_BYTES, DEFAULT_MAX_RECORDS, HARD_MAX_FILE_BYTES,
-    HARD_MAX_PAYLOAD_BYTES, HARD_MAX_RECORDS, JOURNAL_CHECKSUM_LEN, JOURNAL_FORMAT_VERSION,
-    JOURNAL_HEADER_LEN, JOURNAL_MAGIC, JournalLimits,
+    CHECKSUM_INPUT_LEN, CHECKSUM_OFFSET, JOURNAL_FORMAT_VERSION, JOURNAL_HEADER_LEN, JOURNAL_MAGIC,
+    JournalScan, PAYLOAD_LEN_OFFSET, SEQUENCE_OFFSET, VERSION_OFFSET, file_too_large_error,
+    frame_checksum, header_len_u64, payload_too_large_error, record_limit_error,
+    scan_journal_reader, sequence_exhausted_error, storage_poisoned_error,
 };
 
 /// One validated journal frame returned by a reader.
@@ -101,6 +102,7 @@ impl JournalFrame {
     /// `journal_invalid_sequence` when `sequence` is zero, or
     /// [`DownloadErrorKind::Validation`] with reason code
     /// `journal_payload_too_large` when the payload exceeds the hard ceiling.
+    #[cfg(test)]
     pub fn new(sequence: u64, payload: impl Into<Vec<u8>>) -> Result<Self, DownloadError> {
         if sequence == 0 {
             return Err(DownloadError::new(
@@ -130,6 +132,7 @@ impl JournalFrame {
     }
 
     /// Consumes the frame and returns its opaque payload bytes.
+    #[cfg(test)]
     #[must_use]
     pub fn into_payload(self) -> Vec<u8> {
         self.payload
@@ -155,12 +158,14 @@ pub struct JournalDamage {
 
 impl JournalDamage {
     /// Returns the byte offset where the damaged tail begins.
+    #[cfg(test)]
     #[must_use]
     pub const fn offset(self) -> u64 {
         self.offset
     }
 
     /// Returns the stable, sanitized error that ended valid-prefix scanning.
+    #[cfg(test)]
     #[must_use]
     pub const fn error(self) -> DownloadError {
         self.error
@@ -182,12 +187,6 @@ impl JournalRead {
         &self.frames
     }
 
-    /// Consumes this result and returns the valid frame prefix.
-    #[must_use]
-    pub fn into_frames(self) -> Vec<JournalFrame> {
-        self.frames
-    }
-
     /// Returns the number of valid frames in the prefix.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -204,24 +203,28 @@ impl JournalRead {
     ///
     /// When a damaged tail is present, this is also the offset at which that
     /// tail begins.
+    #[cfg(test)]
     #[must_use]
     pub const fn valid_bytes(&self) -> u64 {
         self.valid_bytes
     }
 
     /// Returns `true` when scanning stopped at a damaged or truncated frame.
+    #[cfg(test)]
     #[must_use]
     pub const fn has_damaged_tail(&self) -> bool {
         self.damaged_tail.is_some()
     }
 
     /// Returns the damaged-tail details, if any.
+    #[cfg(test)]
     #[must_use]
     pub const fn damaged_tail(&self) -> Option<JournalDamage> {
         self.damaged_tail
     }
 
     /// Returns the sanitized error that ended scanning, if the tail is damaged.
+    #[cfg(test)]
     #[must_use]
     pub const fn damaged_tail_error(&self) -> Option<DownloadError> {
         match self.damaged_tail {
@@ -267,30 +270,12 @@ impl JournalReader {
         Ok(Self { limits })
     }
 
-    /// Creates a reader with [`JournalLimits::default`].
-    #[must_use]
-    pub const fn with_default_limits() -> Self {
-        Self {
-            limits: JournalLimits {
-                max_payload_bytes: DEFAULT_MAX_PAYLOAD_BYTES,
-                max_file_bytes: DEFAULT_MAX_FILE_BYTES,
-                max_records: DEFAULT_MAX_RECORDS,
-            },
-        }
-    }
-
-    /// Returns the limits applied by this reader.
-    #[must_use]
-    pub const fn limits(self) -> JournalLimits {
-        self.limits
-    }
-
     /// Reads `path` and returns its valid frame prefix and tail status.
     ///
     /// Format errors in the first invalid frame, including wrong magic,
     /// unsupported version, sequence gaps or duplicates, oversized payload
     /// lengths, checksum failures, and truncated headers or payloads, stop the
-    /// scan and are reported through [`JournalRead::damaged_tail`]. They do not
+    /// scan and are recorded as tail damage on the returned [`JournalRead`]. They do not
     /// prevent the valid prefix from being returned.
     ///
     /// Tail-damage reason codes are `journal_bad_magic`,
@@ -360,7 +345,7 @@ impl JournalAppender {
     /// If scanning finds a damaged or truncated tail, the file is truncated to
     /// the end of the valid prefix and synchronized before this function
     /// returns. The recovered damage remains available through
-    /// [`JournalAppender::recovered_tail`]. Valid frames are never modified.
+    /// the appender's recovered-tail metadata. Valid frames are never modified.
     ///
     /// # Errors
     ///
@@ -409,25 +394,22 @@ impl JournalAppender {
         })
     }
 
-    /// Returns the limits applied by this appender.
-    #[must_use]
-    pub const fn limits(&self) -> JournalLimits {
-        self.limits
-    }
-
     /// Returns the byte length of the current valid prefix.
+    #[cfg(test)]
     #[must_use]
     pub const fn valid_bytes(&self) -> u64 {
         self.valid_bytes
     }
 
     /// Returns the number of frames in the current valid prefix.
+    #[cfg(test)]
     #[must_use]
     pub const fn record_count(&self) -> usize {
         self.record_count
     }
 
     /// Returns the last committed sequence number, if any frame exists.
+    #[cfg(test)]
     #[must_use]
     pub const fn last_sequence(&self) -> Option<u64> {
         self.last_sequence
@@ -437,21 +419,17 @@ impl JournalAppender {
     ///
     /// `None` means the last frame already uses [`u64::MAX`]. The value is
     /// `Some(1)` for an empty journal.
+    #[cfg(test)]
     #[must_use]
     pub const fn next_sequence(&self) -> Option<u64> {
         self.next_sequence
     }
 
     /// Returns the damaged tail discarded while opening this appender, if any.
+    #[cfg(test)]
     #[must_use]
     pub const fn recovered_tail(&self) -> Option<JournalDamage> {
         self.recovered_tail
-    }
-
-    /// Returns `true` if an earlier failed write could not be rolled back.
-    #[must_use]
-    pub const fn is_poisoned(&self) -> bool {
-        self.poisoned
     }
 
     /// Appends one frame without synchronizing it.
@@ -615,6 +593,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::*;
+    use crate::parse::journal::{HARD_MAX_FILE_BYTES, HARD_MAX_RECORDS};
 
     static NEXT_TEST_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -686,7 +665,7 @@ mod tests {
         let path = dir.join("empty.journal");
         fs::write(&path, []).expect("create empty file");
 
-        let reader = JournalReader::with_default_limits();
+        let reader = JournalReader::new(JournalLimits::default()).expect("default reader");
         let scan = reader.read_path(&path).expect("read empty journal");
         assert!(scan.is_empty());
         assert_eq!(scan.valid_bytes(), 0);
@@ -729,7 +708,6 @@ mod tests {
         assert_eq!(&raw[22..54], hasher.finalize().as_bytes());
         assert_eq!(&raw[54..], payload);
         assert_eq!(raw.len(), JOURNAL_HEADER_LEN + payload.len());
-        assert_eq!(JOURNAL_CHECKSUM_LEN, 32);
     }
 
     #[test]
@@ -739,7 +717,8 @@ mod tests {
         let payloads: [&[u8]; 4] = [b"first", b"", b"third payload", &[0, 1, 2, 255]];
         create_journal(&path, &payloads);
 
-        let scan = JournalReader::with_default_limits()
+        let scan = JournalReader::new(JournalLimits::default())
+            .expect("default reader")
             .read_path(&path)
             .expect("read journal");
         assert!(!scan.has_damaged_tail());

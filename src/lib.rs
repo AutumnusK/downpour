@@ -3,7 +3,7 @@
 //! `downpour` is under active development. The public API is not stable yet,
 //! and no crates.io release is available.
 //!
-//! The crate is intended to provide two download models over one shared core:
+//! The crate provides two download models over one shared core:
 //!
 //! - parallel byte-range downloads for a single large resource;
 //! - bounded concurrent downloads for many independent objects.

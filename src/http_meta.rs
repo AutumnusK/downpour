@@ -4,9 +4,6 @@
 //! return sanitized [`DownloadError`] values and never include header values,
 //! URLs, paths, or upstream text.
 
-// The module is crate-private until the range download engine is wired in.
-#![allow(dead_code)]
-
 use reqwest::StatusCode;
 use reqwest::header::{
     ACCEPT_RANGES, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE, ETAG, HeaderMap, HeaderName,
@@ -66,6 +63,7 @@ impl ETag {
     ///
     /// Returns [`DownloadErrorKind::Input`] if `opaque_tag` contains a byte
     /// that is not allowed by RFC 9110 `etagc`.
+    #[cfg(test)]
     pub fn strong(opaque_tag: &[u8]) -> Result<Self, DownloadError> {
         Self::from_opaque(false, opaque_tag)
     }
@@ -79,10 +77,12 @@ impl ETag {
     ///
     /// Returns [`DownloadErrorKind::Input`] if `opaque_tag` contains a byte
     /// that is not allowed by RFC 9110 `etagc`.
+    #[cfg(test)]
     pub fn weak(opaque_tag: &[u8]) -> Result<Self, DownloadError> {
         Self::from_opaque(true, opaque_tag)
     }
 
+    #[cfg(test)]
     fn from_opaque(weak: bool, opaque_tag: &[u8]) -> Result<Self, DownloadError> {
         if !opaque_tag.iter().copied().all(is_etagc) {
             return Err(input("invalid_etag"));
@@ -102,6 +102,7 @@ impl ETag {
 
     /// Returns `true` for a weak entity tag.
     #[must_use]
+    #[cfg(test)]
     pub const fn is_weak(&self) -> bool {
         self.weak
     }
@@ -120,6 +121,7 @@ impl ETag {
 
     /// Returns the opaque tag bytes inside the quotes.
     #[must_use]
+    #[cfg(test)]
     pub fn opaque_tag(&self) -> &[u8] {
         let bytes = self.value.as_bytes();
         let start = if self.weak { 3 } else { 1 };
@@ -399,6 +401,7 @@ impl ByteRange {
 /// Returns [`DownloadErrorKind::Input`] for a zero-length range or checked
 /// addition overflow, and [`DownloadErrorKind::Internal`] only if formatting
 /// the validated range unexpectedly fails.
+#[cfg(test)]
 pub fn range_header_value(offset: u64, length: u64) -> Result<HeaderValue, DownloadError> {
     ByteRange::new(offset, length)?.to_header_value()
 }
@@ -462,6 +465,7 @@ impl ResourceValidators {
 
     /// Returns the response entity tag, including a weak tag.
     #[must_use]
+    #[cfg(test)]
     pub fn etag(&self) -> Option<&ETag> {
         self.etag.as_ref()
     }
@@ -498,6 +502,7 @@ impl ResourceValidators {
     /// Returns `None` when only a weak `ETag` is available or when no
     /// validator was present.
     #[must_use]
+    #[cfg(test)]
     pub fn if_range_value(&self) -> Option<HeaderValue> {
         self.selected_validator()
             .map(|validator| validator.to_header_value())
@@ -644,18 +649,21 @@ impl ValidatedPartialResponse {
     /// This is `None` only when the plan did not know the total and the
     /// response reported `Content-Range: bytes start-end/*`.
     #[must_use]
+    #[cfg(test)]
     pub const fn total_len(&self) -> Option<u64> {
         self.total_len
     }
 
     /// Returns the declared response body length, when present.
     #[must_use]
+    #[cfg(test)]
     pub const fn content_length(&self) -> Option<u64> {
         self.content_length
     }
 
     /// Returns the validators from the partial response.
     #[must_use]
+    #[cfg(test)]
     pub fn validators(&self) -> &ResourceValidators {
         &self.validators
     }
@@ -673,8 +681,8 @@ impl ValidatedPartialResponse {
 /// - If `expected_total_len` is `Some(total)`, `Content-Range` must report the
 ///   same known total. `bytes start-end/*` and a different total are conflicts.
 /// - If `expected_total_len` is `None`, either a known total or `*` is
-///   accepted. A known total becomes [`ValidatedPartialResponse::total_len`];
-///   `*` leaves it unknown.
+///   accepted. A known total is preserved in the returned value; `*` leaves
+///   it unknown.
 ///
 /// Validator rules:
 ///

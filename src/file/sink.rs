@@ -4,7 +4,7 @@ use std::fmt;
 use std::fs::{self, File};
 use std::io;
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::lock::{PartFileLock, lock_part_file};
 use crate::config::DurabilityPolicy;
@@ -106,7 +106,7 @@ impl PartFileSink {
     /// every positional write and must equal the physical file length at
     /// commit time.
     ///
-    /// `durability` controls whether [`commit`](Self::commit) performs explicit
+    /// `durability` controls whether [`commit_with_policy`](Self::commit_with_policy) performs explicit
     /// file and directory synchronization. Explicit calls to
     /// [`sync_data`](Self::sync_data) and [`sync_all`](Self::sync_all) always
     /// synchronize the file regardless of this policy.
@@ -133,18 +133,21 @@ impl PartFileSink {
     }
 
     /// Returns the path of the partial data file protected by this sink.
+    #[cfg(test)]
     #[must_use]
     pub fn part_path(&self) -> &Path {
         self.lock.part_path()
     }
 
     /// Returns the expected complete length of the resource.
+    #[cfg(test)]
     #[must_use]
     pub const fn total_size(&self) -> u64 {
         self.total_size
     }
 
-    /// Returns the durability policy used by [`commit`](Self::commit).
+    /// Returns the durability policy used by [`commit_with_policy`](Self::commit_with_policy).
+    #[cfg(test)]
     #[must_use]
     pub const fn durability(&self) -> DurabilityPolicy {
         self.durability
@@ -191,7 +194,7 @@ impl PartFileSink {
     /// Explicitly changes the physical length of the partial file.
     ///
     /// This method is never called by [`open`](Self::open) or
-    /// [`commit`](Self::commit). Callers may use it to truncate stale data or
+    /// [`commit_with_policy`](Self::commit_with_policy). Callers may use it to truncate stale data or
     /// to opt into an explicitly sized partial file. Extending the file with
     /// `set_len` does not mean the extended bytes contain downloaded data.
     ///
@@ -260,6 +263,7 @@ impl PartFileSink {
     /// # Errors
     ///
     /// Returns a sanitized [`DownloadError`] when synchronization fails.
+    #[cfg(test)]
     pub fn sync_all(&self) -> Result<(), DownloadError> {
         self.file.sync_all().map_err(DownloadError::from)
     }
@@ -274,6 +278,7 @@ impl PartFileSink {
     ///
     /// Returns a sanitized [`DownloadError`] when validation, synchronization,
     /// publication, or a durable directory barrier fails.
+    #[cfg(test)]
     pub fn commit(self, final_path: &Path) -> Result<(), DownloadError> {
         self.commit_with_policy(final_path, CommitPolicy::RefuseOverwrite)
     }

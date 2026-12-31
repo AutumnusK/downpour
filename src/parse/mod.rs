@@ -4,8 +4,6 @@
 //! implementations. Parsing failures use stable classifications and never echo
 //! rejected input.
 
-#![allow(dead_code, unused_imports)]
-
 #[cfg(any(test, feature = "fuzzing"))]
 pub(crate) mod fuzz;
 #[cfg(test)]

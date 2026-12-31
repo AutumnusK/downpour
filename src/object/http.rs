@@ -154,6 +154,7 @@ impl HttpObjectFetcher {
     }
 
     /// Returns `true` when no objects are configured.
+    #[cfg(test)]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.specs.is_empty()

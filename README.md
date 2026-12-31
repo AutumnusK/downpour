@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The example compiles with `cargo check --example download_file`. The crate is not yet published on crates.io, so a future release will document the external Cargo dependency next.
+The example compiles with `cargo check --example download_file`. The crate is not yet published on crates.io; external dependency instructions will be added when the first release is published.
 
 ## Design notes
 
