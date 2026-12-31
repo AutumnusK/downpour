@@ -175,7 +175,7 @@ const fn days_in_month(year: u32, month: u32) -> u32 {
 }
 
 const fn is_leap_year(year: u32) -> bool {
-    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
 const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {

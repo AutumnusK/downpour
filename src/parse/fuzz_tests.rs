@@ -381,7 +381,7 @@ fn deterministic_pseudo_random_inputs_are_panic_free() {
     for iteration in 0..4096_u32 {
         let length = usize::try_from(next_random(&mut state) % 512).expect("small length");
         let mut input = vec![0_u8; length];
-        let printable = iteration.is_multiple_of(2);
+        let printable = iteration % 2 == 0;
         for byte in &mut input {
             let random = next_random(&mut state);
             *byte = if printable {

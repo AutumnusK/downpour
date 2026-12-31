@@ -76,7 +76,7 @@ TLS support uses rustls. The crate does not use `unsafe` code.
 
 Requirements:
 
-- Rust 1.101.0
+- Rust 1.85.0 or newer
 - Cargo
 
 Run the local checks:
@@ -91,12 +91,12 @@ cargo deny check
 cargo audit
 ```
 
-Formatting, Clippy, tests, and documentation run on Linux and Windows. Dependency policy, audit, and a 93% line-coverage floor with `cargo llvm-cov` run in dedicated Ubuntu jobs.
+Formatting, Clippy, tests, and documentation run on Linux and Windows with Rust 1.85.0 and current stable. Dependency policy, audit, and a 93% line-coverage floor with `cargo llvm-cov` run in dedicated Ubuntu jobs.
 
-The fuzz harnesses live under `fuzz/`. They cover `Content-Range`, `Retry-After`, `CHECKSUMS.b3`, journal frames, resume records, and HTTP metadata. Normal tests load the committed seeds under `testdata/fuzz_seeds/` and run truncation, mutation, and deterministic pseudo-random cases without requiring nightly or `cargo-fuzz`. To compile-check the fuzz crate or run longer libFuzzer sessions, see [`fuzz/README.md`](fuzz/README.md):
+The fuzz harnesses live under `fuzz/`. They cover `Content-Range`, `Retry-After`, `CHECKSUMS.b3`, journal frames, resume records, and HTTP metadata. Normal tests load the committed seeds under `testdata/fuzz_seeds/` and run truncation, mutation, and deterministic pseudo-random cases without requiring nightly or `cargo-fuzz`. The fuzz package is independent of the library MSRV and uses stable tooling for compile checks. To run them or longer libFuzzer sessions, see [`fuzz/README.md`](fuzz/README.md):
 
 ```sh
-cargo check --manifest-path fuzz/Cargo.toml --all-targets --locked
+cargo +stable check --manifest-path fuzz/Cargo.toml --all-targets --locked
 ```
 
 Run the reduced loopback benchmark before a full measurement:

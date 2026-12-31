@@ -328,10 +328,10 @@ impl UrlPolicy {
             return Err(PolicyError::QueryNotAllowed);
         }
 
-        if let Some(prefix) = &rule.path_prefix
-            && !path_matches_prefix(url.path(), prefix)
-        {
-            return Err(PolicyError::PathNotAllowed);
+        if let Some(prefix) = &rule.path_prefix {
+            if !path_matches_prefix(url.path(), prefix) {
+                return Err(PolicyError::PathNotAllowed);
+            }
         }
 
         Ok(())

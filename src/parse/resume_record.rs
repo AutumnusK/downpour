@@ -98,12 +98,16 @@ pub const RESUME_MAX_ENCODED_BYTES: usize = 107;
 const HEADER_FLAG_SOURCE_IDENTITY: u8 = 1 << 0;
 const HEADER_FLAG_EXPECTED_FILE_DIGEST: u8 = 1 << 1;
 const HEADER_KNOWN_FLAGS: u8 = HEADER_FLAG_SOURCE_IDENTITY | HEADER_FLAG_EXPECTED_FILE_DIGEST;
+#[cfg(test)]
 const HEADER_FIXED_LEN: usize = 1 + 1 + 1 + 8;
+#[cfg(test)]
 pub(crate) const SEGMENT_LEN: usize = 1 + 1 + 8 + 8 + 8 + Blake3Digest::LENGTH;
+#[cfg(test)]
 pub(crate) const HEADER_MIN_LEN: usize = HEADER_FIXED_LEN + Blake3Digest::LENGTH;
-const HEADER_MAX_LEN: usize = HEADER_MIN_LEN + (2 * Blake3Digest::LENGTH);
 
-const _: () = assert!(HEADER_MAX_LEN == RESUME_MAX_ENCODED_BYTES);
+#[cfg(test)]
+const _: () = assert!(HEADER_MIN_LEN + (2 * Blake3Digest::LENGTH) == RESUME_MAX_ENCODED_BYTES);
+#[cfg(test)]
 const _: () = assert!(SEGMENT_LEN <= RESUME_MAX_ENCODED_BYTES);
 
 /// Resume metadata stored in the first journal record for a download.

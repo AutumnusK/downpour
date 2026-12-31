@@ -7,7 +7,7 @@ Status: exploratory evidence. No default in `src/config.rs` was changed.
 - OS: Windows 11 x64, build 10.0.26300
 - CPU: 13th Gen Intel Core i5-13600KF, 14 cores / 20 logical processors
 - Memory: 32 GiB visible RAM
-- Toolchain: Rust 1.101.0, edition 2024
+- Toolchain at measurement time: Rust 1.101.0, edition 2024 (current MSRV is Rust 1.85.0)
 - Build: release (`debug_assertions=false`)
 - Tokio runtime: 8 worker threads shared by the benchmark client and loopback server
 - Storage: a temporary directory under the repository's `target` directory

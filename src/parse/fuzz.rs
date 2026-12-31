@@ -87,10 +87,10 @@ pub(crate) fn http_metadata(input: &[u8]) -> u16 {
     if HttpDate::parse(input).is_ok() {
         flags |= HTTP_DATE_DIRECT;
     }
-    if let Ok(text) = std::str::from_utf8(input)
-        && parse_content_range(text).is_ok()
-    {
-        flags |= HTTP_CONTENT_RANGE;
+    if let Ok(text) = std::str::from_utf8(input) {
+        if parse_content_range(text).is_ok() {
+            flags |= HTTP_CONTENT_RANGE;
+        }
     }
 
     let mut parts = input.split(|&byte| byte == b'|');

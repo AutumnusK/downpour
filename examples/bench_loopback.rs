@@ -735,12 +735,10 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<ServerState>) {
         }
 
         let response = plan_response(state.route, &head);
-        if head.method_is("GET")
-            && response.status == 206
-            && response.content_length > 1
-            && let Some(gate) = &state.gate
-        {
-            gate.wait().await;
+        if head.method_is("GET") && response.status == 206 && response.content_length > 1 {
+            if let Some(gate) = &state.gate {
+                gate.wait().await;
+            }
         }
 
         let _active = state.metrics.enter();

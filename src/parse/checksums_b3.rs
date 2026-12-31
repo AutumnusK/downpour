@@ -25,7 +25,7 @@ pub(crate) fn parse_checksums_b3(input: &[u8]) -> Result<[u8; 32], ParseError> {
     }
 
     let mut output = [0_u8; 32];
-    for (index, pair) in digest.as_chunks::<2>().0.iter().enumerate() {
+    for (index, pair) in digest.chunks_exact(2).enumerate() {
         let high =
             decode_hex(pair[0]).ok_or_else(|| error(ParseErrorKind::InvalidChecksumsB3Hex))?;
         let low =

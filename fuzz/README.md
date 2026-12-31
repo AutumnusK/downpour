@@ -29,21 +29,27 @@ A normal `cargo test` therefore runs the parser seeds without nightly or
 
 ## Running libFuzzer
 
+The fuzz package is a development tool and is independent of the
+library MSRV. Use stable to install `cargo-fuzz` and nightly to run it.
+
 The targets can be compile-checked with stable Cargo without installing
 `cargo-fuzz`:
 
 ```sh
-cargo check --manifest-path fuzz/Cargo.toml --all-targets --locked
+cargo +stable check --manifest-path fuzz/Cargo.toml --all-targets --locked
 ```
+
+The fuzz package has its own tracked `fuzz/Cargo.lock`. The root library and
+this development package are independent Cargo packages.
 
 Install `cargo-fuzz` and a nightly toolchain with `rust-src`:
 
 ```sh
-cargo install cargo-fuzz --locked
+cargo +stable install cargo-fuzz --locked
 rustup toolchain install nightly --profile minimal --component rust-src
 ```
 
-Because the repository pins Rust 1.101.0 in `rust-toolchain.toml`, invoke fuzz
+Because the repository pins Rust 1.85.0 in `rust-toolchain.toml`, invoke fuzz
 commands explicitly with `+nightly`. Copy the committed seed directories into
 the ignored `fuzz/corpus/` working directory before fuzzing:
 

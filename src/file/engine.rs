@@ -432,14 +432,15 @@ impl FileDownloadEngine {
             move || hash_file(part_path)
         })
         .await?;
-        if let Some(expected) = request.expected_digest
-            && let Err(error) = verify_digest(digest, expected)
-        {
-            let reset_path = journal_path.clone();
-            let durability = self.config.durability;
-            let _ = spawn_io(move || reset_journal_header(&reset_path, &header, durability)).await;
-            drop(sink);
-            return Err(error);
+        if let Some(expected) = request.expected_digest {
+            if let Err(error) = verify_digest(digest, expected) {
+                let reset_path = journal_path.clone();
+                let durability = self.config.durability;
+                let _ =
+                    spawn_io(move || reset_journal_header(&reset_path, &header, durability)).await;
+                drop(sink);
+                return Err(error);
+            }
         }
 
         progress.set_stage(ProgressStage::Committing);
@@ -548,11 +549,11 @@ impl FileDownloadEngine {
         }
 
         progress.set_stage(ProgressStage::Verifying);
-        if let Some(expected) = request.expected_digest
-            && let Err(error) = verify_digest(stream_digest, expected)
-        {
-            drop(sink);
-            return Err(error);
+        if let Some(expected) = request.expected_digest {
+            if let Err(error) = verify_digest(stream_digest, expected) {
+                drop(sink);
+                return Err(error);
+            }
         }
 
         progress.set_stage(ProgressStage::Committing);
@@ -590,11 +591,11 @@ impl FileDownloadEngine {
         }
         let part_path = request.part_path.clone();
         let digest = spawn_io(move || hash_file(part_path)).await?;
-        if let Some(expected) = request.expected_digest
-            && let Err(error) = verify_digest(digest, expected)
-        {
-            drop(sink);
-            return Err(error);
+        if let Some(expected) = request.expected_digest {
+            if let Err(error) = verify_digest(digest, expected) {
+                drop(sink);
+                return Err(error);
+            }
         }
 
         progress.set_stage(ProgressStage::Committing);
@@ -1734,10 +1735,10 @@ mod tests {
         if !reply.delay.is_zero() {
             tokio::time::sleep(reply.delay).await;
         }
-        if write_reply(&mut stream, &reply).await
-            && let Some(label) = reply.label
-        {
-            completed.lock().expect("completion log").push(label);
+        if write_reply(&mut stream, &reply).await {
+            if let Some(label) = reply.label {
+                completed.lock().expect("completion log").push(label);
+            }
         }
     }
 

@@ -385,10 +385,11 @@ mod tests {
     fn digest_accessors_and_hex_round_trip() {
         let bytes: [u8; 32] = std::array::from_fn(|index| (index as u8).wrapping_mul(17));
         let digest = Blake3Digest::from_bytes(bytes);
-        let expected_hex = bytes
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+        let mut expected_hex = String::with_capacity(Blake3Digest::HEX_LENGTH);
+        for byte in bytes {
+            expected_hex.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+            expected_hex.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+        }
 
         assert_eq!(digest.as_bytes(), &bytes);
         assert_eq!(digest.into_bytes(), bytes);

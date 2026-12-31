@@ -2,7 +2,7 @@
 name = "downpour"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.101"
+rust-version = "1.85"
 license = "MIT"
 description = "A general-purpose concurrent download engine for Rust."
 repository = "https://github.com/AutumnusK/downpour"
