@@ -1,18 +1,21 @@
 # downpour
 
 [![CI](https://github.com/AutumnusK/downpour/actions/workflows/ci.yml/badge.svg)](https://github.com/AutumnusK/downpour/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/downpour.svg)](https://crates.io/crates/downpour)
+[![docs.rs](https://img.shields.io/docsrs/downpour)](https://docs.rs/downpour)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `downpour` is a general-purpose concurrent download engine for Rust. It is designed for applications that need fast HTTP(S) downloads with bounded resource use, resumable transfers, and verifiable output.
 
-> **Status:** early development. The public API is unstable, and no crates.io release exists yet.
+> **Status:** published on crates.io. Early development continues; the public API is still unstable.
 
 ## Scope
 
-The library is built around two APIs that share the same transport, retry, concurrency, and observability core.
+The library has two download models and one transport-independent object scheduler that share the same retry, concurrency, and observability core.
 
 - `Downloader::download_file` and `FileDownloadRequest` split one HTTP(S) resource into byte ranges and download them in parallel. Servers that do not support range requests fall back to a single stream.
-- `Downloader::download_objects` and `HttpObjectSpec` download many independent objects with bounded concurrency. This fits chunked formats and workloads with thousands of small files.
+- `Downloader::download_objects` and `HttpObjectSpec` download many independent HTTP objects with bounded concurrency. This fits chunked formats and workloads with thousands of small files.
+- `run_object_batch`, `ObjectFetcher`, and `ObjectConsumer` run a bounded object batch through a caller-provided transport. HTTP object batches use the same scheduler.
 
 `downpour` leaves application-specific logic outside the crate. It downloads and validates bytes. It does not parse game manifests, install files, or launch processes.
 
@@ -26,6 +29,8 @@ The library is built around two APIs that share the same transport, retry, concu
 - Durable commit ordering: write, sync, rename, then persist the parent directory
 - Process-level lock on partial files
 - Disk-space preflight and clean ENOSPC handling
+- Optional hard whole-file length limit checked before partial-file creation
+- Transport-independent bounded object scheduling for custom fetchers
 - BLAKE3-256 verification plus caller-provided verifiers
 - Cooperative cancellation, pause/resume, and progress events
 - Strict HTTPS, origin, redirect, and DNS policies
@@ -58,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The example compiles with `cargo check --example download_file`. The crate is not yet published on crates.io; external dependency instructions will be added when the first release is published.
+The example compiles with `cargo check --example download_file`. Install the published crate with `cargo add downpour`; API documentation is on <https://docs.rs/downpour>.
 
 ## Design notes
 
@@ -68,9 +73,15 @@ Partial downloads are written to a `.part` file through positioned writes. A par
 
 Fast resume does not treat file modification times as an integrity signal. It skips per-segment rehashing only when the caller supplies an expected whole-file BLAKE3 digest, which is still verified before commit. Without that digest, recovery performs full segment verification. Relaxed durability requires full resume verification and is rejected when combined with fast resume.
 
-Every response is treated as untrusted input. Range responses must include a valid `Content-Range`, a matching length, an unchanged validator, and no non-identity content encoding. Limits on response size, timeouts, retries, and concurrency apply by default.
+Every response is treated as untrusted input. Range responses must include a valid `Content-Range`, a matching length, an unchanged validator, and no non-identity content encoding. Limits on response size, timeouts, retries, and concurrency apply by default. `FileDownloadRequest::with_max_total_bytes` rejects an oversized resource immediately after probing, before the partial file is opened.
 
 TLS support uses rustls. The crate does not use `unsafe` code.
+
+## Publishing
+
+Pushing a version tag publishes the crate. The tag must be `v` plus the exact package version in `Cargo.toml`, for example `v0.2.0`. The workflow runs formatting, Clippy, tests, rustdoc, and `cargo package` before `cargo publish --locked`.
+
+Configure `CARGO_REGISTRY_TOKEN` as a repository secret for the automated release.
 
 ## Development
 
